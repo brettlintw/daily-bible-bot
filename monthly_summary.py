@@ -7,7 +7,7 @@ import bible_core
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(message)s')
 logger = logging.getLogger(__name__)
 
-REPO_BLOB_BASE = "https://github.com/brettlintw/daily-bible-bot/blob/main"
+REPO_RAW_BASE = "https://github.com/brettlintw/daily-bible-bot/raw/main"
 
 
 def get_previous_month_range(today=None):
@@ -82,6 +82,27 @@ def build():
         logger.error(f"PDF 產生失敗: {e}")
 
 
+def build_pdf_card(label, pdf_url):
+    return {
+        "type": "bubble",
+        "body": {
+            "type": "box", "layout": "vertical", "spacing": "md",
+            "contents": [
+                {"type": "text", "text": "📖 經文彙整", "size": "sm", "color": "#8B6B3D"},
+                {"type": "text", "text": label, "weight": "bold", "size": "xl"},
+                {"type": "text", "text": f"{label} 每日經文與領受，已依主題整理成 PDF", "size": "sm", "color": "#666666", "wrap": True},
+            ],
+        },
+        "footer": {
+            "type": "box", "layout": "vertical",
+            "contents": [
+                {"type": "button", "style": "primary", "color": "#8B6B3D",
+                 "action": {"type": "uri", "label": "開啟 PDF", "uri": pdf_url}},
+            ],
+        },
+    }
+
+
 def notify():
     target_id = os.environ.get('TARGET_GROUP_ID', '').strip()
     line_token = os.environ.get('LINE_TOKEN', '').strip()
@@ -97,11 +118,15 @@ def notify():
         logger.info(f"{output_path} 不存在（可能上個月無資料或產生失敗），不推播")
         return
 
-    repo_url = f"{REPO_BLOB_BASE}/{output_path}"
+    pdf_url = f"{REPO_RAW_BASE}/{output_path}"
     try:
-        bible_core.send_line_message(line_token, target_id, f"📖 {label} 經文彙整已產生\n{repo_url}")
+        bible_core.send_line_flex(line_token, target_id, f"📖 {label} 經文彙整已產生", build_pdf_card(label, pdf_url))
     except Exception as e:
-        logger.error(f"推播失敗: {e}")
+        logger.error(f"卡片推播失敗，改送純文字連結: {e}")
+        try:
+            bible_core.send_line_message(line_token, target_id, f"📖 {label} 經文彙整已產生\n{pdf_url}")
+        except Exception as e2:
+            logger.error(f"推播失敗: {e2}")
 
 
 def main():

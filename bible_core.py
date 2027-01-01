@@ -7,7 +7,7 @@ from datetime import datetime, timezone, timedelta
 
 import google.generativeai as genai
 from linebot import LineBotApi
-from linebot.models import TextSendMessage
+from linebot.models import TextSendMessage, FlexSendMessage
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 logger = logging.getLogger(__name__)
@@ -202,6 +202,11 @@ def generate_verse(api_key, model_name=None, theme=None, dedup_months=5, max_att
 def send_line_message(line_token, target_id, message_text):
     line_api = LineBotApi(line_token)
     line_api.push_message(target_id, TextSendMessage(text=message_text))
+
+
+def send_line_flex(line_token, target_id, alt_text, contents):
+    line_api = LineBotApi(line_token)
+    line_api.push_message(target_id, FlexSendMessage(alt_text=alt_text, contents=contents))
 
 
 def generate_html_backup(data):
