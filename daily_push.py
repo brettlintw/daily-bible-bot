@@ -3,6 +3,7 @@ import time
 import logging
 from datetime import datetime, timedelta
 import bible_core
+import line_layouts
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(message)s')
 logger = logging.getLogger(__name__)
@@ -56,7 +57,8 @@ def main():
     try:
         payload, chosen_theme = bible_core.generate_verse(api_key)
         wait_until_push_time()
-        bible_core.send_line_message(line_token, target_id, f'【每日靈修】\n\n{payload}')
+        layout_used = line_layouts.send_daily(line_token, target_id, payload, chosen_theme, os.environ.get('LAYOUT', ''))
+        logger.info(f"今日版面：{layout_used}")
         bible_core.record_entry(payload, f"自動靈修-{chosen_theme}")
     except Exception as e:
         logger.error(f"系統錯誤: {e}")
