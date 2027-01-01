@@ -10,6 +10,7 @@
 - **備援：GitHub 排程** `30 3 * * *`（UTC 03:30 = 台灣 11:30）。2026-10 實測 GitHub 排程會延遲 5～7 小時（原本 08:00 的排程實際 13:00 才跑，改 11:30 後變 18:00 多才跑），所以不能靠它準時；當天已經自動推過的話 `already_pushed_today()` 會跳過，不會重複推
 - 在 GitHub 頁面手動 workflow_dispatch（不勾 wait_for_noon）= 測試用，不等待、不檢查今天推過沒，會直接再推一次
 - 流程：Gemini 產生經文 → 排除最近 30 筆歷史避免重複 → 推播到 LINE → 寫回 `bible_history.json`
+- **版面輪流**：`line_layouts.py` 依台灣日期輪流用 5 種版面（A 純文字、B 白底卡片、C 羊皮紙、D 夜間靜心、E 雙卡片滑動），`pick_layout()` 用日期序號 mod 5，不需要存狀態。`parse_payload()` 把 Gemini 輸出拆成經文/出處/領受；拆不出來（Gemini 沒照格式寫）或卡片送失敗時，退回原本的純文字，不會漏推。`bible_history.json` 仍存 Gemini 原文，不受版面影響。手動執行 workflow 時可填 `layout` 指定 A~E 來預覽（注意：手動執行也會推播並寫入歷史）
 - 跑完後 Actions 用 `git-auto-commit-action` 自動 commit `bible_history.json`，commit message 固定是 "Auto-sync bible history"
   - **這就是 commit 紀錄裡一大堆同名 commit 的來源，屬正常現象，不是異常，不需要清理**
 - 兩支 workflow 的 `runs-on` 都固定在 `ubuntu-24.04`，不要改回 `ubuntu-latest`（見下方「GitHub Actions 環境事故紀錄」）
