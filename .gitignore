@@ -1,3 +1,6 @@
 .superpowers/
 __pycache__/
 *.pyc
+# 本機推播：金鑰與紀錄檔不可上傳
+.streamlit/secrets.toml
+logs/
