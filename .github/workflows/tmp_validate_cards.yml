@@ -1,0 +1,37 @@
+name: Temp validate cards
+on:
+  push:
+    branches: [main-h8yrk5]
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate with LINE (sends nothing)
+        env:
+          LINE_TOKEN: ${{ secrets.LINE_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json, os, sys, datetime, urllib.request, urllib.error
+          sys.path.insert(0, ".")
+          import line_cards
+          data = {"verse": "愛" * 300, "ref": "《帖撒羅尼迦前書》5章16-18節", "reflection": "光" * 360}
+          bad = 0
+          for i in range(1, 21):
+              msg = {"type": "flex", "altText": "test", "contents": line_cards.build(i, data, "忍耐", datetime.datetime.now())}
+              req = urllib.request.Request("https://api.line.me/v2/bot/message/validate/push",
+                  json.dumps({"messages": [msg]}).encode(),
+                  {"Authorization": "Bearer " + os.environ["LINE_TOKEN"], "Content-Type": "application/json"})
+              try:
+                  urllib.request.urlopen(req, timeout=30)
+                  print(f"card {i:02d} OK")
+              except urllib.error.HTTPError as e:
+                  bad += 1
+                  print(f"card {i:02d} FAIL {e.code} {e.read().decode()}")
+          sys.exit(1 if bad else 0)
+          PY
