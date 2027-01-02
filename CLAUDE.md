@@ -2,15 +2,15 @@
 
 給任何在這個資料夾工作的 Claude Code：這是 Brett 個人維護的每日經文推播小工具，非商業專案，優先求「能動、簡單」，不要過度工程化。
 
-## 架構：3 個獨立元件，不是單一系統
+## 架構：各自獨立的元件，不是單一系統
 
 ### 1. `daily_push.py` — 每日自動排程（正式運作中）
 - 由 [.github/workflows/daily_push.yml](.github/workflows/daily_push.yml) 的 GitHub Actions 觸發
-- **主要觸發：cron-job.org**（Brett 本人帳號）每天台灣 11:50 呼叫 GitHub API 的 `workflow_dispatch`，帶 `wait_for_noon=true`，`daily_push.py` 的 `wait_until_push_time()` 等到台灣 12:00 整才推播。用的是 fine-grained PAT（只授權這個 repo 的 Actions: Read and write），過期要去 GitHub 重新產生再貼到 cron-job.org
+- **（2027-01 起改由本機推播，見第 5 點；以下 cron-job.org 觸發應停用）** cron-job.org（Brett 本人帳號）每天台灣 11:50 呼叫 GitHub API 的 `workflow_dispatch`，帶 `wait_for_noon=true`，`daily_push.py` 的 `wait_until_push_time()` 等到台灣 12:00 整才推播。用的是 fine-grained PAT（只授權這個 repo 的 Actions: Read and write），過期要去 GitHub 重新產生再貼到 cron-job.org
 - **備援：GitHub 排程** `30 3 * * *`（UTC 03:30 = 台灣 11:30）。2026-10 實測 GitHub 排程會延遲 5～7 小時（原本 08:00 的排程實際 13:00 才跑，改 11:30 後變 18:00 多才跑），所以不能靠它準時；當天已經自動推過的話 `already_pushed_today()` 會跳過，不會重複推
 - 在 GitHub 頁面手動 workflow_dispatch（不勾 wait_for_noon）= 測試用，不等待、不檢查今天推過沒，會直接再推一次
 - 流程：Gemini 產生經文 → 排除最近 30 筆歷史避免重複 → 推播到 LINE → 寫回 `bible_history.json`
-- **版面輪流**：`line_layouts.py` 依台灣日期輪流用 5 種版面（A 純文字、B 白底卡片、C 羊皮紙、D 夜間靜心、E 雙卡片滑動），`pick_layout()` 用日期序號 mod 5，不需要存狀態。`parse_payload()` 把 Gemini 輸出拆成經文/出處/領受；拆不出來（Gemini 沒照格式寫）或卡片送失敗時，退回原本的純文字，不會漏推。`bible_history.json` 仍存 Gemini 原文，不受版面影響。手動執行 workflow 時可填 `layout` 指定 A~E 來預覽（注意：手動執行也會推播並寫入歷史）
+- **版面輪流**：`line_cards.py` 有 20 款 Flex 卡片，`line_layouts.py` 的 `pick_layout()` 依台灣日期輪流（2027-01-03 起從 01 開始，20 天一圈），不需要存狀態。`parse_payload()` 把 Gemini 輸出拆成經文/出處/領受；拆不出來或卡片送失敗時退回純文字，不會漏推。`bible_history.json` 仍存 Gemini 原文。手動執行 workflow 可填 `layout` 指定 1~20 預覽（注意：手動執行也會推播並寫入歷史）
 - 跑完後 Actions 用 `git-auto-commit-action` 自動 commit `bible_history.json`，commit message 固定是 "Auto-sync bible history"
   - **這就是 commit 紀錄裡一大堆同名 commit 的來源，屬正常現象，不是異常，不需要清理**
 - 兩支 workflow 的 `runs-on` 都固定在 `ubuntu-24.04`，不要改回 `ubuntu-latest`（見下方「GitHub Actions 環境事故紀錄」）
@@ -32,6 +32,13 @@
 - 流程：讀 `bible_history.json` → 篩出上個月資料 → 依主題分組（`bible_core.THEMES` 順序）→ 用 `weasyprint` 轉成 PDF → 存到 `monthly_summaries/YYYY-MM.pdf` 並 commit → 推播 GitHub 網頁預覽連結到 LINE 目標群組
 - 用 `weasyprint`（不是 `xhtml2pdf`——已實測 `xhtml2pdf` 無法正確嵌入中文字型），需要 GitHub Actions 的 Ubuntu 環境裝 `fonts-noto-cjk` 系統字型，本機 Windows 無法完整測試這個流程的 PDF 渲染結果
 - 上個月沒有推播紀錄時直接跳過，不報錯、不通知
+
+### 5. `local_push.py` — 本機 12:00 推播（2027-01 新增）
+- 由 Brett 的 Windows 電腦「工作排程器」在 11:50 啟動，12:00 推播。電腦要開機
+- 在旁邊的 `daily-bible-bot-runner` 專用副本裡跑 GitHub `main` 的程式，推播後把 `bible_history.json` commit 並 push 回 GitHub
+- 金鑰放在 `.streamlit/secrets.toml`（不進版控）：`LINE_TOKEN`、`GEMINI_API_KEY`、`TARGET_GROUP_ID`、`ADMIN_USER_ID`
+- 雙擊 `檢查本機推播.bat` 可檢查設定，不會發訊息
+- **cron-job.org 的工作必須停用**，否則兩邊都在 12:00 推，群組會收到兩則。GitHub 排程保留當備援
 
 ## Secrets / 環境變數
 

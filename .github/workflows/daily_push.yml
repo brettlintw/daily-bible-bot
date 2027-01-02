@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
       layout:
-        description: '指定版面 A~E（測試用，留空＝依日期輪流）'
+        description: '指定版面 1~20（測試用，留空＝依日期輪流）'
         type: string
         default: ''
 
